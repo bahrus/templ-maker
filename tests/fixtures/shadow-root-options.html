@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Test - TemplateMaker shadow root options</title>
+    <!-- #include virtual="/imports.html" -->
+    <script>
+        // Keep every shadow root reachable for the tests, closed ones included
+        window.roots = new WeakMap();
+        const attachShadow = Element.prototype.attachShadow;
+        Element.prototype.attachShadow = function (init) {
+            const root = attachShadow.call(this, init);
+            window.roots.set(this, root);
+            return root;
+        };
+        window.warnings = [];
+        const warn = console.warn;
+        console.warn = (...args) => { window.warnings.push(String(args[0])); warn(...args); };
+    </script>
+    <script type=module>
+        import 'assign-gingerly/assignFeatures.js';
+        import {TemplateMaker} from 'templ-maker/TemplateMaker.js';
+
+        /** Defines a custom element whose seed is the cede script inside #seedId. */
+        async function make(name, seedId) {
+            class C extends HTMLElement {
+                static supportedFeatures = { templMaker: { fallbackSpawn: TemplateMaker } };
+                connectedCallback() {
+                    if (this.templMaker.clone) this.templMaker.append();
+                }
+            }
+            C.seedRef = new WeakRef(document.querySelector(`#${seedId} script[type="cede"]`));
+            await customElements.assignFeatures(C, { templMaker: { spawn: TemplateMaker } });
+            customElements.define(name, C);
+        }
+
+        // Closed seed, as imp-h leaves it: a closed root handed over on the script
+        const closedSeed = document.getElementById('seed-closed');
+        const closedRoot = closedSeed.attachShadow({ mode: 'closed', delegatesFocus: true });
+        closedRoot.innerHTML = '<input id="inner">';
+        Object.defineProperty(closedSeed.querySelector('script'), Symbol.for('imp-h:shadowRoot'), { value: closedRoot });
+
+        // No seed root, only a template with shadowroot… attributes (e.g. pipe-in)
+        const templ = document.createElement('template');
+        templ.setAttribute('shadowrootmode', 'open');
+        templ.setAttribute('shadowrootdelegatesfocus', '');
+        templ.innerHTML = '<input id="inner">';
+        Object.defineProperty(document.querySelector('#seed-fallback script'), Symbol.for('pipe-in:template'), { value: templ });
+
+        await make('focus-el', 'seed-focus');
+        await make('plain-el', 'seed-plain');
+        await make('clonable-el', 'seed-clonable');
+        await make('light-el', 'seed-light');
+        await make('closed-el', 'seed-closed');
+        await make('fallback-el', 'seed-fallback');
+        document.body.dataset.ready = '';
+    </script>
+</head>
+<body>
+    <div id="seed-focus">
+        <template shadowrootmode="open" shadowrootdelegatesfocus><input id="inner"></template>
+        <script type="cede"></script>
+    </div>
+    <focus-el id="focus"></focus-el>
+
+    <div id="seed-plain">
+        <template shadowrootmode="open"><input id="inner"></template>
+        <script type="cede"></script>
+    </div>
+    <plain-el id="plain"></plain-el>
+
+    <div id="seed-clonable">
+        <template shadowrootmode="open" shadowrootclonable shadowrootserializable><p>hi</p></template>
+        <script type="cede"></script>
+    </div>
+    <clonable-el id="clonable"></clonable-el>
+    <!-- An instance with its own declarative shadow root keeps it -->
+    <focus-el id="own-root"><template shadowrootmode="open"><b id="own">own</b></template></focus-el>
+
+    <div id="seed-light">
+        <p>light</p>
+        <script type="cede"></script>
+    </div>
+    <light-el id="light"></light-el>
+
+    <div id="seed-closed"><script type="cede"></script></div>
+    <closed-el id="closed"></closed-el>
+
+    <div id="seed-fallback"><script type="cede"></script></div>
+    <fallback-el id="fallback"></fallback-el>
+</body>
+</html>

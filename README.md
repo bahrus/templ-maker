@@ -33,6 +33,18 @@ It also provides an append method, that appends the clone to the shadowRoot, or 
 
 It's convenient for the custom element to be thinking, conceptually, "update the clone".  This is in fact what it does as long as the clone property of the custom element really is the clone that templ-maker produced.  But, unfortunately, once that clone has been appended to the shadow root or to the light children, continuing to "update the clone" stops working.  So to keep the concept of "updating the clone" going, the append method should replace the clone property of the hostElement with either the ShadowRoot, or the hostElement itself, depending on where the clone was appended to.
 
+## Shadow root options
+
+Every instance gets a shadow root with the same options as the seed's: `delegatesFocus`, `clonable` and `serializable` (from `shadowrootdelegatesfocus` etc. on the seed's `<template shadowrootmode>`, or from `attachShadow`). So, for example, `host.focus()` works on every instance, not just the first one.
+
+The options are read from the seed's shadow root. If the seed has none, but the template handed over (by [imp-h](https://github.com/bahrus/imp-h) or pipe-in) has a `shadowrootmode` attribute, the options come from that template's `shadowroot…` attributes.
+
+An instance that already has its own (declarative) shadow root keeps it, with its own options.
+
+### Closed shadow roots (experimental)
+
+A closed seed root (which imp-h hands over on the script element, as `Symbol.for('imp-h:shadowRoot')`) gives closed roots on every instance. templ-maker keeps them private: `host.clone` is `null` after `append()`, rather than the root. Much that relies on `host.clone` won't work yet, so templ-maker logs a warning when it sees a closed root.
+
 
 
 1. Install git
